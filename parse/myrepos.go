@@ -3,8 +3,10 @@ package parse
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -29,8 +31,12 @@ func (m MRConfig) GetRepoPaths() []string {
 }
 
 func (m MRConfig) ToMGConfig() MGConfig {
-	mgconf := MGConfig(m)
+	mgconf := MGConfig{
+		Repos:   slices.Clone(m.Repos),
+		Aliases: maps.Clone(m.Aliases),
+	}
 	for i, repo := range mgconf.Repos {
+		mgconf.Repos[i].Aliases = maps.Clone(repo.Aliases)
 		checkout := repo.Remote
 		if after, ok := strings.CutPrefix(checkout, "git clone '"); ok {
 			// git clone 'git@bitbucket.org:taigrr/mg.git' 'mg'
