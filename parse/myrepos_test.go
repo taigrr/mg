@@ -133,3 +133,33 @@ func TestToMGConfig(t *testing.T) {
 		t.Fatalf("aliases were not preserved")
 	}
 }
+
+func TestToMGConfigDoesNotMutateSource(t *testing.T) {
+	const checkout = "git clone 'git@github.com:taigrr/mg.git' 'mg'"
+	source := MRConfig{
+		Repos:   []Repo{{Path: "/repos/mg", Remote: checkout, Aliases: map[string]string{"sync": "git fetch"}}},
+		Aliases: map[string]string{"status": "git status"},
+	}
+	converted := source.ToMGConfig()
+	if source.Repos[0].Remote != checkout {
+		t.Fatal("conversion mutated source checkout")
+	}
+	converted.Repos[0].Path = "/changed"
+	converted.Repos[0].Aliases["sync"] = "git pull"
+	converted.Aliases["status"] = "changed"
+	if source.Repos[0].Path != "/repos/mg" || source.Repos[0].Aliases["sync"] != "git fetch" || source.Aliases["status"] != "git status" {
+		t.Fatalf("converted config shares mutable state with source: %+v", source)
+	}
+	source.Repos[0].Aliases["sync"] = "source change"
+	source.Aliases["status"] = "source change"
+	if converted.Repos[0].Aliases["sync"] != "git pull" || converted.Aliases["status"] != "changed" {
+		t.Fatal("source changes mutated converted aliases")
+	}
+}
+
+func TestToMGConfigNilCollections(t *testing.T) {
+	converted := (MRConfig{}).ToMGConfig()
+	if converted.Repos != nil || converted.Aliases != nil {
+		t.Fatalf("conversion should preserve nil collections: %+v", converted)
+	}
+}
